@@ -7,6 +7,7 @@ import org.json.JSONObject;
 import views.PokemonView;
 
 import javax.imageio.ImageIO;
+import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
@@ -27,6 +28,7 @@ public class PokemonAPI {
         view.attachGetPokeListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 String name = view.getPokeName();
+                System.out.println(name);
 
                 if(name.isEmpty()){
                     view.displayError("You must enter a Pokemon name!");
@@ -45,20 +47,53 @@ public class PokemonAPI {
     }
 
     private Pokemon getPokemon(String name) throws RuntimeException{
+        URL url = null;
+        StringBuilder jasonString = null;
 
-        // MAKE AN API CALL TO RETRIEVE POKEMON INFO
-        // USE PRIVATE HELPER FUNCTIONS TO RETRIEVE DATA FROM JSON RESPONSE OBJECT
-        // USE POKEMON BUILDER TO CREATE POKEMON OBJECT
-        // RETURN OBJECT
+        try{
+            url = new URI("https://pokeapi.co/api/v2/pokemon/" + name).toURL();
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.connect();
 
-        return new PokemonBuilder().createPokemon();
+            if(conn.getResponseCode() != 200){
+                throw new RuntimeException("POKEMON NOT FOUND");
+            }
+
+            jasonString = new StringBuilder();
+            Scanner scanner = new Scanner(url.openStream());
+
+            while(scanner.hasNext()){
+                jasonString.append(scanner.nextLine());
+            }
+
+            scanner.close();
+        }catch(Exception e){
+            throw new RuntimeException(e);
+        }
+
+        JSONObject obj = new JSONObject(jasonString.toString());
+        PokemonBuilder pokemon = new PokemonBuilder()
+                .setName(obj.getString("name"))
+                .setTypes(getTypes(obj))
+                .setAbilities(getAbilities(obj))
+                .setMoves(getMoves(obj))
+                .setImage(getImage(obj));
+
+        return pokemon.createPokemon();
     }
 
     private ArrayList<String> getTypes(JSONObject obj){
         ArrayList<String> typeList = new ArrayList<>();
 
         // BUILD AN ARRAY LIST OF TYPES FROM THE PROVIDED OBJECT
-
+        JSONArray types = obj.getJSONArray("types");
+        for (int i=0; i<types.length(); i++){
+            String type = types.getJSONObject(i)
+                .getJSONObject("type")
+                    .getString("name");
+            typeList.add(type);
+        }
         return typeList;
     }
 
@@ -66,7 +101,13 @@ public class PokemonAPI {
         ArrayList<String> moveList = new ArrayList<>();
 
         // BUILD AN ARRAY LIST OF MOVES FROM THE PROVIDED OBJECT
-
+        JSONArray types = obj.getJSONArray("moves");
+        for (int i=0; i<types.length(); i++){
+            String type = types.getJSONObject(i)
+                    .getJSONObject("move")
+                    .getString("name");
+            moveList.add(type);
+        }
         return moveList;
     }
 
@@ -74,11 +115,28 @@ public class PokemonAPI {
         ArrayList<String> abilityList = new ArrayList<>();
 
         // BUILD AN ARRAY LIST OF ABILITIES FROM THE PROVIDED OBJECT
-
+        JSONArray types = obj.getJSONArray("abilities");
+        for (int i=0; i<types.length(); i++){
+            String type = types.getJSONObject(i)
+                    .getJSONObject("ability")
+                    .getString("name");
+            abilityList.add(type);
+        }
         return abilityList;
     }
 
     private BufferedImage getImage(JSONObject obj){
-        return null;
+
+        String imgURL = obj.getJSONObject("sprites")
+                .getString("front_default");
+
+        URL url = null;
+        try{
+            url = new URI(imgURL).toURL();
+            return ImageIO.read(url);
+        }catch (IOException | URISyntaxException e){
+            throw  new RuntimeException(e);
+        }
+
     }
 }
